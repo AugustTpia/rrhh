@@ -28,4 +28,16 @@ interface ExternalUserRepositoryInterface
      * Retorna mixed para no contaminar Domain con Eloquent.
      */
     public function findAuthenticatable(string $login): mixed;
+
+    /**
+     * Días máximos de vigencia de una contraseña (core_seg_contrasena,
+     * la política de menor ID). Null si no hay política configurada.
+     */
+    public function passwordMaxAgeDays(): ?int;
+
+    /**
+     * Acciones activas en core_permisos_ip para ese usuario e IP.
+     * Vacío si no hay permiso. 'BL' es bloqueo y prevalece.
+     */
+    public function ipActions(int $userId, string $ip): array;
 }

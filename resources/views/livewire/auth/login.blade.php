@@ -66,7 +66,7 @@
                 <x-auth-session-status class="rounded-xl bg-blue-50 dark:bg-blue-950/50 p-3 text-xs text-blue-800 dark:text-blue-200 border border-blue-200 dark:border-blue-800" :status="session('status')" />
 
                 <!-- Formulario -->
-                <form method="POST" action="{{ route('login.store') }}" class="space-y-5">
+                <form method="POST" action="{{ route('login.store') }}" class="space-y-5" id="form-login">
                     @csrf
 
                     <div class="space-y-1.5">
@@ -110,6 +110,7 @@
                     <div class="pt-2">
                         <button 
                             type="submit" 
+                            id="boton-login"
                             class="w-full py-3.5 px-4 inline-flex items-center justify-center font-semibold text-white bg-[#0047AB] hover:bg-[#003888] rounded-xl shadow-lg shadow-blue-600/20 focus:outline-none focus:ring-2 focus:ring-[#0047AB] focus:ring-offset-2 transition-all duration-200 active:scale-[0.99]"
                             data-test="login-button">
                             <span>{{ __('Ingresar al Sistema') }}</span>
@@ -119,6 +120,28 @@
                         </button>
                     </div>
                 </form>
+
+                {{-- Evita el doble envío: al primer clic el botón se desactiva
+                     y muestra "Entrando..." con un spinner. Si el login falla,
+                     el servidor recarga la página y el botón vuelve a activarse.
+                     Así nadie satura el límite de 5 intentos por minuto. --}}
+                <script>
+                    (function () {
+                        var form = document.getElementById('form-login');
+                        var boton = document.getElementById('boton-login');
+                        if (!form || !boton) return;
+                        form.addEventListener('submit', function (e) {
+                            if (form.dataset.enviando === '1') {
+                                e.preventDefault();
+                                return;
+                            }
+                            form.dataset.enviando = '1';
+                            boton.disabled = true;
+                            boton.classList.add('opacity-70', 'cursor-wait');
+                            boton.innerHTML = '<svg class="w-5 h-5 mr-2 animate-spin text-white" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg><span>Entrando...</span>';
+                        });
+                    })();
+                </script>
 
                 <!-- Footer del formulario -->
                 <div class="text-center space-y-2 pt-4 border-t border-slate-100 dark:border-slate-800">

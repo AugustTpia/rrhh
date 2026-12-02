@@ -17,6 +17,7 @@ final class ExternalUser
         public readonly string $estatus,
         public readonly string $esSuper,
         public readonly ?\DateTimeImmutable $vigencia,
+        public readonly bool $ipRestriccion,
     ) {}
 
     public function fullName(): string
@@ -24,13 +25,7 @@ final class ExternalUser
         return trim($this->nombre.' '.$this->apellidos);
     }
 
-    /** Regla de negocio pura: ¿la vigencia ya expiró? */
-    public function isExpired(\DateTimeImmutable $now): bool
-    {
-        if ($this->vigencia === null) {
-            return false;
-        }
-
-        return $this->vigencia < $now;
-    }
+    // Nota: la vigencia NO es una fecha de expiración. El caso de uso la
+    // valida como fecha del último cambio contra la política de
+    // core_seg_contrasena (hoy: 90 días), igual que el servlet Java.
 }

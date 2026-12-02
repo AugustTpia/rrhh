@@ -12,7 +12,7 @@ use App\Domain\Dashboard\Contracts\VacancyStatsRepositoryInterface;
 use App\Domain\Portal\Contracts\PortalRepositoryInterface;
 use App\Domain\Vacancies\Contracts\VacancyRepositoryInterface;
 use App\Infrastructure\Auth\Repositories\EloquentExternalUserRepository;
-use App\Infrastructure\Auth\Security\AesEcbPasswordVerifier;
+use App\Infrastructure\Auth\Security\JasyptPasswordVerifier;
 use App\Infrastructure\Dashboard\DbStageSlaProvider;
 use App\Infrastructure\Dashboard\EloquentRecruitmentMetricsRepository;
 use App\Infrastructure\Dashboard\EloquentVacancyStatsRepository;
@@ -39,12 +39,11 @@ class AppServiceProvider extends ServiceProvider
             EloquentExternalUserRepository::class,
         );
 
-        // Verificador AES legacy: la clave vive en .env, nunca en código.
+        // Verificador Jasypt legacy: la clave maestra es SEC_ENCRYP y se
+        // lee en la BD (igual que Java); el .env solo es respaldo.
         $this->app->bind(
             PasswordVerifierInterface::class,
-            fn () => new AesEcbPasswordVerifier(
-                (string) config('database.connections.external_auth.password_key', ''),
-            ),
+            fn () => new JasyptPasswordVerifier($this->legacyEncryptionKey()),
         );
 
         // Hexagonal Dashboard: puertos -> adaptadores.
@@ -80,6 +79,30 @@ class AppServiceProvider extends ServiceProvider
             PortalRepositoryInterface::class,
             EloquentPortalRepository::class,
         );
+    }
+
+    /**
+     * Clave maestra del cifrado legacy (SEC_ENCRYP).
+     * Fuente de verdad: core_parametros_generales, como la lee Java.
+     * Respaldo: .env DB_EXTERNAL_PASSWORD_KEY (mismo valor hoy).
+     * Se resuelve perezosamente (al pedir el verificador), nunca en boot.
+     */
+    private function legacyEncryptionKey(): string
+    {
+        try {
+            $value = DB::connection('external_auth')
+                ->table('core_parametros_generales')
+                ->where('clave', 'SEC_ENCRYP')
+                ->value('valor');
+
+            if (is_string($value) && $value !== '') {
+                return $value;
+            }
+        } catch (\Throwable) {
+            // Sin BD disponible: se usa el respaldo de .env.
+        }
+
+        return (string) config('database.connections.external_auth.password_key', '');
     }
 
     /**

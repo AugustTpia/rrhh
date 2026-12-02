@@ -5,6 +5,7 @@ namespace App\Infrastructure\Auth\Repositories;
 use App\Domain\Auth\Contracts\ExternalUserRepositoryInterface;
 use App\Domain\Auth\Entities\ExternalUser;
 use App\Infrastructure\Auth\Models\CoreUsuario;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Capa Infrastructure: ADAPTADOR.
@@ -34,6 +35,27 @@ final class EloquentExternalUserRepository implements ExternalUserRepositoryInte
         return $this->queryByLogin($login);
     }
 
+    public function passwordMaxAgeDays(): ?int
+    {
+        $days = DB::connection('external_auth')
+            ->table('core_seg_contrasena')
+            ->orderBy('core_seg_contrasena_id')
+            ->value('vigencia');
+
+        return $days === null ? null : (int) $days;
+    }
+
+    public function ipActions(int $userId, string $ip): array
+    {
+        return DB::connection('external_auth')
+            ->table('core_permisos_ip')
+            ->where('core_usuario_id', $userId)
+            ->where('ip', $ip)
+            ->where('estatus', 'AC')
+            ->pluck('accion')
+            ->all();
+    }
+
     /**
      * Acepta `usuario` o `email` en el mismo input del formulario.
      * Tu vista actual pide "Correo", pero la tabla tiene ambos UNIQUE/MUL,
@@ -43,10 +65,17 @@ final class EloquentExternalUserRepository implements ExternalUserRepositoryInte
     {
         $login = trim($login);
 
-        return CoreUsuario::on('external_auth')
+        $rows = CoreUsuario::on('external_auth')
             ->where('usuario', $login)
             ->orWhere('email', $login)
-            ->first();
+            ->get();
+
+        // Como el servlet Java: una cuenta duplicada no puede abrir sesión.
+        if ($rows->count() !== 1) {
+            return null;
+        }
+
+        return $rows->first();
     }
 
     private function toEntity(CoreUsuario $row): ExternalUser
@@ -64,6 +93,7 @@ final class EloquentExternalUserRepository implements ExternalUserRepositoryInte
             vigencia: $vigencia instanceof \DateTimeInterface
                 ? \DateTimeImmutable::createFromInterface($vigencia)
                 : ($vigencia !== null ? new \DateTimeImmutable((string) $vigencia) : null),
+            ipRestriccion: (bool) $row->getAttribute('ip_restriccion'),
         );
     }
 }

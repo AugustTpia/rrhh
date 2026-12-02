@@ -3,6 +3,8 @@
 namespace App\Infrastructure\Auth\Models;
 
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Support\Str;
 
 /**
  * Adaptador de Infraestructura: representa la tabla externa `core_usuario`.
@@ -79,6 +81,28 @@ class CoreUsuario extends Authenticatable
     public function getDisplayName(): string
     {
         return trim((string) $this->getAttribute('nombre').' '.(string) $this->getAttribute('apellidos'));
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Compatibilidad con la UI (sidebar, menú de usuario, perfil)
+    |--------------------------------------------------------------------------
+    | La UI fue construida contra el User local y usa `->name` e `->initials()`.
+    | `core_usuario` no tiene columna `name`: se deriva de nombre + apellidos.
+    | Fase A (login remoto): sin esto el sidebar rompe (500) al entrar.
+    */
+    protected function name(): Attribute
+    {
+        return Attribute::get(fn () => $this->getDisplayName());
+    }
+
+    public function initials(): string
+    {
+        $initials = Str::initials($this->getDisplayName(), true);
+
+        return Str::length($initials) > 1
+            ? Str::substr($initials, 0, 1).Str::substr($initials, -1)
+            : $initials;
     }
 
     /*

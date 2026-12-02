@@ -58,7 +58,7 @@ class FortifyServiceProvider extends ServiceProvider
             /** @var AuthenticateExternalUserUseCase $useCase */
             $useCase = app(AuthenticateExternalUserUseCase::class);
 
-            $result = $useCase->handle($login, $password);
+            $result = $useCase->handle($login, $password, (string) $request->ip());
 
             return $result['ok'] ? $result['authenticatable'] : null;
         });
